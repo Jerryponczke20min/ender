@@ -1,0 +1,31 @@
+name: Build Paper 1.21.4 Plugin
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pobierz kod z repozytorium
+        uses: actions/checkout@v4
+
+      - name: Skonfiguruj Java 21 (wymagane dla Paper 1.21.4)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Zbuduj plugin (Maven)
+        run: mvn clean package -B
+
+      - name: Zapisz gotowy plik .jar jako artefakt
+        uses: actions/upload-artifact@v4
+        with:
+          name: Paper-Plugin-1.21.4
+          path: target/*.jar
