@@ -160,6 +160,12 @@ public final class SmoczyEnder extends JavaPlugin implements Listener {
         if (isItem(e.getItemInHand())) e.setCancelled(true);
     }
 
+    @EventHandler
+    public void onCraft(PrepareItemCraftEvent e) {
+        for (ItemStack i : e.getInventory().getMatrix())
+            if (isItem(i)) { e.getInventory().setResult(null); return; }
+    }
+
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
         if (a.length < 1 || !a[0].equalsIgnoreCase("enderchest")) {
