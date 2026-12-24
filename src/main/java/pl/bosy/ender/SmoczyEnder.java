@@ -11,6 +11,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockPlaceEvent;
@@ -34,6 +35,8 @@ public final class SmoczyEnder extends JavaPlugin implements Listener {
     }
 
     private NamespacedKey levelKey, extraKey, itemKey;
+    private final Map<UUID, Long> openedAt = new HashMap<>();   // kiedy otwarto nasze GUI
+    private final Map<UUID, long[]> retries = new HashMap<>();  // {początek okna, liczba ponownych otwarć}
 
     @Override
     public void onEnable() {
@@ -79,6 +82,7 @@ public final class SmoczyEnder extends JavaPlugin implements Listener {
             for (int i = 0; i < extra.length && 27 + i < size; i++) m.inv.setItem(27 + i, extra[i]);
         }
         p.openInventory(m.inv);
+        openedAt.put(p.getUniqueId(), System.currentTimeMillis());
         p.playSound(p.getLocation(), Sound.BLOCK_ENDER_CHEST_OPEN, 1f, 1f);
     }
 
@@ -108,8 +112,35 @@ public final class SmoczyEnder extends JavaPlugin implements Listener {
     public void onClose(InventoryCloseEvent e) {
         if (e.getInventory().getHolder() instanceof Menu m && e.getPlayer() instanceof Player p) {
             store(p, m);
+            // gracz sam zamknął: przestajemy pilnować okna
+            if (e.getReason() == InventoryCloseEvent.Reason.PLAYER) openedAt.remove(p.getUniqueId());
             p.playSound(p.getLocation(), Sound.BLOCK_ENDER_CHEST_CLOSE, 1f, 1f);
         }
+    }
+
+    /**
+     * Inny plugin (albo /ec) potrafi podmienić nasze GUI na zwykły enderchest.
+     * Blokujemy to i otwieramy z powrotem Smoczy Enderchest.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onOpen(InventoryOpenEvent e) {
+        if (e.getInventory().getHolder() instanceof Menu || !(e.getPlayer() instanceof Player p)) return;
+        long now = System.currentTimeMillis();
+        boolean vanilla = e.getInventory().equals(p.getEnderChest());
+        boolean replaced = now - openedAt.getOrDefault(p.getUniqueId(), 0L) < 1000;
+        if (!vanilla && !replaced) return;
+
+        Object holder = e.getInventory().getHolder();
+        String what = e.getInventory().getType() + " / " + (holder == null ? "brak" : holder.getClass().getName());
+        long[] r = retries.computeIfAbsent(p.getUniqueId(), k -> new long[2]);
+        if (now - r[0] > 3000) { r[0] = now; r[1] = 0; }
+        if (++r[1] > 3) { // nie walczymy w nieskończoność
+            getLogger().warning("Inne GUI ciągle zastępuje Smoczy Enderchest: " + what);
+            return;
+        }
+        getLogger().info("Zablokowano podmianę enderchesta przez: " + what);
+        e.setCancelled(true);
+        getServer().getScheduler().runTask(this, () -> { if (p.isOnline()) open(p); });
     }
 
     // ---------- item rozszerzenia ----------
