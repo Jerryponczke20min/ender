@@ -1,0 +1,11 @@
+name: SmoczyEnder
+version: 1.0.0
+main: pl.bosy.ender.SmoczyEnder
+api-version: '1.21'
+commands:
+  rozszerzenie:
+    description: Daje rozszerzenie enderchesta
+    permission: smoczyender.admin
+permissions:
+  smoczyender.admin:
+    default: op
